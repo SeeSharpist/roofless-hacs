@@ -112,3 +112,13 @@ test("planning is quick enough to do on a tablet", () => {
   plan(PLACES[0], new Date("2026-12-24T18:00:00Z"));
   assert.ok(performance.now() - a < 1500);
 });
+
+test("the tour opens the way it is told to face", () => {
+  for (const [facing, word] of [[0, "north"], [90, "east"], [180, "south"], [270, "west"]] as const) {
+    const t = plan(PLACES[0], new Date("2026-12-26T18:00:00Z"), { facing });
+    const s = t.stops[0];
+    const { az } = altAzOf(s.target as Vec, PLACES[0], s.time);
+    assert.ok(Math.abs(((az - facing + 540) % 360) - 180) < 0.01);
+    assert.equal(s.where, `Face ${word} to begin.`);
+  }
+});

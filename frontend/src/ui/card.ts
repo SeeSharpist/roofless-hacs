@@ -3,7 +3,9 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import type { Place } from "../astro/sky.ts";
 import { formatOf, homeOf, loadConfig } from "../ha/hass.ts";
+import { azimuthOf, type Facing } from "../ha/facing.ts";
 import type { Hass } from "../ha/types.ts";
+import { Compass } from "../sky/compass.ts";
 import { SkyEngine } from "../sky/engine.ts";
 import { planTour, showiest, type Tour } from "../tour/plan.ts";
 import { compass, time as clock } from "../tour/words.ts";
@@ -13,8 +15,8 @@ export interface CardConfig {
   type: string;
   name?: string;
   height?: number;
-  /** Compass direction to face, in degrees. */
-  facing?: number;
+  /** A direction by name or in degrees. Left out or "house": as set in the integration. */
+  facing?: number | string;
   /** Walk through tonight's highlights without being asked. */
   tour?: boolean;
   latitude?: number;
@@ -34,13 +36,18 @@ export class CardView extends LitElement {
   private place!: Place;
   private timer = 0;
   private hasPanel = true;
-  private facing = 180;
+  /** Rounded to what the caption can say, so it only redraws when that changes. */
+  @state() private facing = 180;
+  private house: Facing = "best";
+  private following = false;
+  private compass = new Compass((s) => s === "on" && this.track());
   private seen = new IntersectionObserver(([e]) => (e.isIntersecting && !document.hidden ? this.wake() : this.sleep()));
   private onVisible = () => (document.hidden ? this.sleep() : this.wake());
 
   static styles = css`
-    :host { display: block; height: 100%; }
-    .frame { position: relative; width: 100%; height: 100%; min-height: 160px; overflow: hidden; border-radius: inherit; background: #04070f; color: #f4f6fd; font: 400 15px/1.4 Geist, system-ui, sans-serif; border: 0; padding: 0; display: block; text-align: left; }
+    /* A flex box, so the picture also fills a height that is only a minimum. */
+    :host { display: flex; height: 100%; }
+    .frame { position: relative; flex: 1; min-width: 0; min-height: 160px; overflow: hidden; border-radius: inherit; background: #04070f; color: #f4f6fd; font: 400 15px/1.4 Geist, system-ui, sans-serif; border: 0; padding: 0; display: block; text-align: left; }
     button.frame { cursor: pointer; }
     .sky { position: absolute; inset: 0; pointer-events: none; }
     .glass {
@@ -74,7 +81,12 @@ export class CardView extends LitElement {
           timeZone: c.time_zone ?? (await zoneAt(c.latitude, c.longitude)),
         }
       : home;
-    this.engine = new SkyEngine(this.skyEl, this.place, { tick: () => (this.now = this.engine!.time) });
+    this.engine = new SkyEngine(this.skyEl, this.place, {
+      tick: () => {
+        this.now = this.engine!.time;
+        if (this.following) this.facing = (Math.round(this.engine!.view.az / 45) % 8) * 45;
+      },
+    });
     this.engine.interactive = false;
     // Keep the horizon clear of the caption.
     this.engine.setInset({ left: 0, right: 0, top: 0, bottom: Math.min(90, this.clientHeight * 0.3) });
@@ -82,6 +94,7 @@ export class CardView extends LitElement {
     try {
       const s = await loadConfig(this.hass);
       this.engine.site = s.site;
+      this.house = s.facing ?? "best";
       this.hasPanel = s.panel;
     } catch {
       // An older or missing backend: the defaults are fine.
@@ -93,12 +106,27 @@ export class CardView extends LitElement {
     if (!this.engine || this.timer || !this.isConnected) return;
     this.refresh();
     this.engine.start();
+    if (this.chosen === "compass" && !this.config.tour) this.compass.start(homeOf(this.hass));
     this.timer = window.setInterval(() => this.refresh(), this.config.tour ? 16_000 : 300_000);
   }
   private sleep() {
     clearInterval(this.timer);
     this.timer = 0;
+    this.following = false;
+    this.engine?.release();
+    this.compass.stop();
     this.engine?.stop();
+  }
+
+  private get chosen() {
+    const f = this.config.facing;
+    return f == null || f === "" || f === "house" ? this.house : f;
+  }
+  private track() {
+    this.following = true;
+    this.engine!.interrupt();
+    // The card is a window: it turns, but keeps its height above the horizon.
+    this.engine!.follow(() => this.compass.at && { az: this.compass.at.az, alt: 26 });
   }
 
   /** Plan afresh, or step the tour on. */
@@ -110,11 +138,14 @@ export class CardView extends LitElement {
         format: formatOf(this.hass, this.place.timeZone),
       });
       this.at = 0;
-      const facing = (this.facing = this.config.facing ?? showiest(this.place, this.tour.start));
+      const chosen = this.chosen;
+      const degrees = azimuthOf(chosen as Facing) ?? (chosen === "compass" || chosen === "best" ? NaN : Number(chosen));
+      const facing = Number.isFinite(degrees) ? degrees : showiest(this.place, this.tour.start);
+      if (!this.following) this.facing = facing;
       const live = Date.now() > +this.tour.start - 60_000;
       if (this.tour.bright) e.layers = { ...e.layers, atmosphere: false };
       e.setFocus({});
-      e.flyTo({ at: { az: facing, alt: 26 }, fov: 105, time: this.tour.start, duration: first ? 0 : undefined })
+      e.flyTo({ at: this.following ? undefined : { az: facing, alt: 26 }, fov: 105, time: this.tour.start, duration: first ? 0 : undefined })
         .then(() => live && e.setTime("live"));
       return;
     }

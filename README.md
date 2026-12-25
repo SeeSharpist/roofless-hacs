@@ -7,6 +7,7 @@
 - **A tour written for tonight.** It works out which planets, constellations, clusters and meteor showers are worth going outside for, puts them in a sensible order, and tells you where to look in words you can use in the dark: "south-east, about five fists above the horizon".
 - **Fits what you have.** Pick eyes, binoculars or a telescope, a short or full tour, and when you want to start.
 - **Any place, any night.** Search 130,000 towns, type a postal code (118 countries) or coordinates, or use your device's location or Home Assistant zones, then drag through the night or step to another date.
+- **Point and look.** Let the sky follow your phone's compass, always face the way your window does, or open on the best part of tonight's sky.
 - **A sky you can explore.** Drag, zoom, search and tap anything for its rise and set times. Eyepiece views show the Moon's phase, Saturn's rings and Jupiter's moons as they are that night.
 - **Reads aloud** with any Home Assistant voice, or the browser's own.
 - **Works offline.** Everything is calculated in your browser. The star catalogue, places and font come with it.
@@ -40,6 +41,7 @@ Open the integration's settings to change these.
 | Option | What it does |
 |---|---|
 | How dark your night sky is | City, suburb or countryside. Decides which faint things the tour offers. Each person can change it for themselves in the planetarium. |
+| Which way to face first | The best part of the sky, north, east, south, west, or wherever the device's compass points. Each device can choose its own in the planetarium, under **What to show**. |
 | Weather forecast | Says at the start of the tour whether it will be clear. Needs an hourly forecast. |
 | Voice for the tour | A Home Assistant text-to-speech voice. Leave it empty to use the browser's. |
 | Show in the sidebar | Turn off to use only the card. |
@@ -62,7 +64,7 @@ Every setting is optional.
 |---|---|
 | `name` | Title on the card |
 | `tour` | `true` to step through tonight's highlights by itself, good for a wall tablet |
-| `facing` | Compass direction to face, in degrees. Otherwise it faces the best part of the sky. |
+| `facing` | `best`, `north`, `east`, `south`, `west`, `compass`, or degrees such as `225`. Otherwise as set in the integration. |
 | `height` | Height in pixels |
 | `latitude`, `longitude` | Show another place |
 | `time_zone` | Time zone of that place, such as `Australia/Sydney`. Worked out from the coordinates if left out. |
@@ -122,6 +124,8 @@ automation:
 - **Privacy.** The planetarium itself contacts no outside service and sends your location nowhere. A cloud text-to-speech voice, if you choose one, receives the text of the tour, which includes the name of the place.
 - **Postal codes** are matched to the nearest town in the list. The UK, Canada, the Netherlands and Ireland publish only the first part of theirs, which is close enough for the sky. When several countries share a code, yours comes first; add a country or town to pick another, such as `48640 Spain`.
 - **Use my location** needs Home Assistant to be opened over `https`, because browsers share location only with secure pages. The planetarium starts at your home either way.
+- **By day** it opens on the coming night, set to nightfall. **Now** shows the sky as it is, Sun included; to see the stars behind the daylight, turn off **Daylight and glow** under **What to show**.
+- **The compass** needs a phone or tablet that has one, and Home Assistant opened over `https`, because browsers share motion sensors only with secure pages. Without either, the sky opens on its best part. Phone compasses can be off by several degrees, more so near metal; moving the phone in a figure of eight helps. iPhones ask for permission first, so there a card follows the compass only once you have turned it on in the planetarium. A card with `tour: true` doesn't follow it.
 - **The horizon is drawn, not surveyed.** It does not know about your trees, hills or neighbours.
 - **English only** for now. Dates and times follow your Home Assistant profile.
 - **Slow tablets.** If the picture is slow, the glass effect turns itself off. You can also switch it under **What to show**.

@@ -1,0 +1,1 @@
+var o=[["best","Best part of the sky"],["compass","Follow the compass"],["north","North"],["east","East"],["south","South"],["west","West"]],s={north:0,east:90,south:180,west:270},e=t=>s[t];export{o as a,e as b};

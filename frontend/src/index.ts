@@ -1,6 +1,7 @@
 // Loaded on every Home Assistant page, so it stays tiny: it only registers the
 // card and the panel, and fetches the rest when one of them is shown.
 import type { CardConfig } from "./ui/card.ts";
+import { FACINGS } from "./ha/facing.ts";
 import { loadFonts } from "./ui/fonts.ts";
 import type { Hass } from "./ha/types.ts";
 
@@ -50,7 +51,15 @@ class PlanetariumCard extends HTMLElement {
     schema: [
       { name: "name", selector: { text: {} } },
       { name: "tour", selector: { boolean: {} } },
-      { name: "facing", selector: { number: { min: 0, max: 359, unit_of_measurement: "°", mode: "slider" } } },
+      {
+        name: "facing",
+        selector: {
+          select: {
+            mode: "list",
+            options: [["house", "As set in the integration"], ...FACINGS].map(([value, label]) => ({ value, label })),
+          },
+        },
+      },
       { name: "height", selector: { number: { min: 160, max: 1200, unit_of_measurement: "px", mode: "box" } } },
       {
         name: "", type: "expandable", title: "Another place", flatten: true,
@@ -63,7 +72,7 @@ class PlanetariumCard extends HTMLElement {
     ],
     computeLabel: (s: { name: string }) =>
       ({
-        name: "Name", tour: "Play tonight's tour", facing: "Compass direction to face",
+        name: "Name", tour: "Play tonight's tour", facing: "Which way to face",
         height: "Height", latitude: "Latitude", longitude: "Longitude",
         time_zone: "Time zone (worked out from the place if empty)",
       })[s.name],
@@ -106,15 +115,22 @@ class PlanetariumCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("roofless-panel"))
-  customElements.define("roofless-panel", PlanetariumPanel);
-if (!customElements.get("roofless-card")) {
-  customElements.define("roofless-card", PlanetariumCard);
-  const w = window as unknown as { customCards?: object[] };
-  (w.customCards ??= []).push({
+// Home Assistant replaces the registry of elements while it starts. This file is
+// small enough to run before that, and then dashboards say the card does not
+// exist. So look again once Home Assistant itself is there.
+const register = () => {
+  if (!customElements.get("roofless-panel")) customElements.define("roofless-panel", PlanetariumPanel);
+  if (!customElements.get("roofless-card")) customElements.define("roofless-card", PlanetariumCard);
+};
+register();
+customElements.whenDefined("home-assistant").then(register);
+
+const w = window as unknown as { customCards?: { type?: string }[] };
+w.customCards ??= [];
+if (!w.customCards.some((c) => c.type === "roofless-card"))
+  w.customCards.push({
     type: "roofless-card", name: "Roofless",
     description: "Tonight's sky from your home, with an optional guided tour.",
     preview: true,
-  });
-}
+  } as { type: string });
 console.info(`%c Roofless ${__VERSION__} `, "background:#131a33;color:#ffc6c2;border-radius:4px");

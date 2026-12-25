@@ -7,11 +7,13 @@ import {
   type BodyId, type Place, type SkyQuality,
 } from "../astro/sky.ts";
 import { announce, cloudForecast, formatOf, homeOf, loadConfig, peopleOf, zonesOf } from "../ha/hass.ts";
+import { FACINGS, azimuthOf, type Facing } from "../ha/facing.ts";
 import type { Hass, PlanetariumConfig } from "../ha/types.ts";
 import { Voice } from "../ha/voice.ts";
+import { Compass, type CompassState } from "../sky/compass.ts";
 import { DEFAULT_LAYERS, SkyEngine, type Layers } from "../sky/engine.ts";
 import { describe, directionOf, fovFor, search, type Info, type SkyObject } from "../sky/objects.ts";
-import { planTour, type Gear, type Length, type Stop, type Tour } from "../tour/plan.ts";
+import { planTour, showiest, type Gear, type Length, type Stop, type Tour } from "../tour/plan.ts";
 import { date as day, time as clock, type Format } from "../tour/words.ts";
 import { drawEyepiece } from "./eyepiece.ts";
 import { icons } from "./icons.ts";
@@ -22,6 +24,7 @@ import { styles } from "./styles.ts";
 interface Prefs {
   layers: Layers;
   site?: SkyQuality;
+  facing?: Facing;
   gear: Gear;
   length: Length;
   voice: boolean;
@@ -61,6 +64,8 @@ export class PlanetariumApp extends LitElement {
   @state() private place!: Place;
   @state() private tour?: Tour;
   @state() private at = 0;
+  /** The stop to go back to, when the tour was left before its end. */
+  @state() private paused?: number;
   @state() private info?: Info;
   @state() private red = false;
   @state() private playing = false;
@@ -76,6 +81,10 @@ export class PlanetariumApp extends LitElement {
   @state() private otherNight?: number;
   @state() private startAt?: number;
 
+  @state() private compassState: CompassState = "off";
+  /** The sky turns with the device just now. */
+  @state() private following = false;
+
   @query(".sky") private skyEl!: HTMLElement;
   private engine!: SkyEngine;
   private home!: Place;
@@ -85,13 +94,20 @@ export class PlanetariumApp extends LitElement {
   private playTimer = 0;
   private playTurn = 0;
   private voice = new Voice(() => this.hass, () => this.config?.tts_entity);
+  private compass = new Compass((s) => {
+    this.compassState = s;
+    if (s === "on") this.track();
+  });
   private onVisible = () => (document.hidden ? this.engine.stop() : this.engine.start());
 
   // --- Setting up -----------------------------------------------------------------------
 
   connectedCallback() {
     super.connectedCallback();
-    if (this.engine) this.engine.start();
+    if (this.engine) {
+      this.engine.start();
+      if (this.facing === "compass") this.compass.start(this.home);
+    }
     document.addEventListener("visibilitychange", this.onVisible);
     this.addEventListener("keydown", this.keys);
     this.tabIndex = -1;
@@ -101,6 +117,8 @@ export class PlanetariumApp extends LitElement {
     document.removeEventListener("visibilitychange", this.onVisible);
     this.removeEventListener("keydown", this.keys);
     this.pause();
+    this.engine?.release();
+    this.compass.stop();
     this.engine?.stop();
     if (this.panel === "tour") announce(this.hass, "stopped");
   }
@@ -123,6 +141,7 @@ export class PlanetariumApp extends LitElement {
       slow: () => {
         if (this.prefs.glass && !this.prefs.glassChosen) this.save({ glass: false });
       },
+      released: () => (this.following = false),
     });
     this.engine.layers = this.prefs.layers;
     this.engine.site = this.site;
@@ -135,6 +154,7 @@ export class PlanetariumApp extends LitElement {
     this.engine.view.fov = 118;
     this.sync();
     this.engine.start();
+    if (this.facing === "compass") this.compass.start(this.home);
     this.connect();
     // Canvas text needs the web font to be ready.
     document.fonts?.load("500 14px Geist").then(() => this.engine.redraw(), () => undefined);
@@ -145,6 +165,10 @@ export class PlanetariumApp extends LitElement {
     try {
       this.config = await loadConfig(this.hass);
       this.engine.site = this.site;
+      if (!this.prefs.facing && this.facing !== "best" && this.panel === "intro") {
+        this.plan();
+        this.face(0);
+      }
       if (this.config.weather_entity)
         this.cloud = await cloudForecast(this.hass, this.config.weather_entity);
     } catch (e) {
@@ -156,6 +180,9 @@ export class PlanetariumApp extends LitElement {
 
   private get site(): SkyQuality {
     return this.prefs.site ?? this.config?.site ?? "suburb";
+  }
+  private get facing(): Facing {
+    return this.prefs.facing ?? this.config?.facing ?? "best";
   }
   private get format(): Format {
     return formatOf(this.hass, this.place.timeZone);
@@ -180,10 +207,11 @@ export class PlanetariumApp extends LitElement {
   }
 
   private plan() {
+    this.paused = undefined;
     const now = new Date();
     this.tour = planTour({
       place: this.place, format: this.format, gear: this.prefs.gear, site: this.site,
-      length: this.prefs.length,
+      length: this.prefs.length, facing: azimuthOf(this.facing),
       now: this.otherNight ? new Date(this.otherNight) : now,
       night: this.otherNight ? nightOf(new Date(this.otherNight + HOUR), this.place) : undefined,
       startAt: this.startAt ? new Date(this.startAt) : undefined,
@@ -197,15 +225,51 @@ export class PlanetariumApp extends LitElement {
     if (fly) {
       const t = this.tour!;
       const live = !this.otherNight && !this.startAt && Math.abs(+t.start - Date.now()) < 60_000;
-      this.engine.flyTo({ time: t.start, target: t.stops[0].target, fov: 118 }).then(() => {
+      this.engine.flyTo({ time: t.start, ...this.opening(), fov: 118 }).then(() => {
         if (live) this.engine.setTime("live");
       });
     }
   }
 
+  // --- Which way to face ----------------------------------------------------------------------
+
+  /** Where the tour opens, unless the device is leading the way. */
+  private opening() {
+    return this.following ? {} : { target: this.tour!.stops[0].target };
+  }
+  private chooseFacing(facing: Facing) {
+    this.save({ facing });
+    if (this.panel === "intro") this.plan();
+    this.face(undefined, true);
+  }
+  /** Turn to the chosen direction. The tour keeps its own. */
+  private face(duration?: number, tapped = false) {
+    if (this.facing === "compass") {
+      if (this.compass.state === "on") this.track();
+      else this.compass.start(this.home, tapped);
+      return;
+    }
+    this.engine.release();
+    this.compass.stop();
+    if (this.panel === "tour") return;
+    const az = azimuthOf(this.facing) ?? showiest(this.place, this.engine.date);
+    this.engine.flyTo({ at: { az, alt: 28 }, duration });
+  }
+  private track() {
+    if (this.facing !== "compass" || this.compass.state !== "on" || this.panel === "tour") return;
+    this.engine.interrupt();
+    this.engine.follow(() => {
+      const at = this.compass.at;
+      // A phone held to be read points at the floor: show the sky ahead instead.
+      return at && { az: at.az, alt: Math.max(at.alt, Math.min(18, this.engine.view.fov * 0.2)) };
+    });
+    this.following = true;
+  }
+
   // --- The tour ----------------------------------------------------------------------------
 
   private begin(i = 0) {
+    this.paused = undefined;
     this.sheet = null;
     this.running = false;
     this.panel = "tour";
@@ -214,6 +278,7 @@ export class PlanetariumApp extends LitElement {
     announce(this.hass, "started", { stop: this.tour!.stops[i].title, total: this.tour!.stops.length });
     if (this.prefs.voice) this.playing = true;
     this.go(i);
+    this.settle();
   }
 
   private go(i: number) {
@@ -278,12 +343,39 @@ export class PlanetariumApp extends LitElement {
     if (voice) this.togglePlay();
   }
 
+  /** Put the tour away without losing the place in it. */
+  private leaveTour() {
+    if (this.at === this.tour!.stops.length - 1) return this.finish();
+    this.pause();
+    this.paused = this.at;
+    this.panel = null;
+    this.engine.setFocus({});
+    this.engine.layers = this.effectiveLayers();
+    this.engine.redraw();
+    this.track();
+    announce(this.hass, "stopped");
+    this.settle();
+  }
+  /** After a panel came or went: recentre, and keep the keyboard working. */
+  private settle() {
+    this.updateComplete.then(() => {
+      this.sync();
+      if (!this.shadowRoot!.activeElement) this.focus({ preventScroll: true });
+    });
+  }
+  private openIntro() {
+    this.panel = "intro";
+    this.plan();
+    this.settle();
+  }
+
   private finish() {
     const done = this.at === this.tour!.stops.length - 1;
     this.pause();
     this.panel = "intro";
     this.engine.setFocus({});
     this.plan();
+    this.track();
     announce(this.hass, done ? "finished" : "stopped");
     this.updateComplete.then(() => this.sync());
   }
@@ -295,7 +387,7 @@ export class PlanetariumApp extends LitElement {
     if (!o) return;
     if (this.panel === "tour") {
       this.pause();
-      this.engine.setFocus({});
+      this.paused = this.at;
       announce(this.hass, "stopped");
     }
     this.object = o;
@@ -320,13 +412,13 @@ export class PlanetariumApp extends LitElement {
     this.describe();
   }
   private closePanel() {
-    if (this.panel === "tour") return this.finish();
+    if (this.panel === "tour") return this.leaveTour();
     this.panel = null;
     this.object = undefined;
     this.engine.selected = null;
     this.engine.layers = this.effectiveLayers();
     this.engine.redraw();
-    this.updateComplete.then(() => this.sync());
+    this.settle();
   }
 
   /** Keep the camera centred on the part of the sky no panel covers. */
@@ -358,6 +450,7 @@ export class PlanetariumApp extends LitElement {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const v = this.engine.view, step = v.fov / 12;
     const touring = this.panel === "tour";
+    if (e.key.startsWith("Arrow") && !touring) this.engine.release();
     if (e.key === "ArrowRight" && touring) this.go(Math.min(this.at + 1, this.tour!.stops.length - 1));
     else if (e.key === "ArrowLeft" && touring) this.go(Math.max(0, this.at - 1));
     else if (e.key === "ArrowRight") v.az += step;
@@ -458,7 +551,7 @@ export class PlanetariumApp extends LitElement {
     await this.updateComplete;
     this.sync();
     const t = this.tour!;
-    await this.engine.flyTo({ place: p, time: t.start, target: t.stops[0].target, fov: 118 });
+    await this.engine.flyTo({ place: p, time: t.start, ...this.opening(), fov: 118 });
     if (Math.abs(+t.start - Date.now()) < 60_000) this.engine.setTime("live");
   }
   private async travelZone(z: { name: string; latitude: number; longitude: number }) {
@@ -515,8 +608,9 @@ export class PlanetariumApp extends LitElement {
           ${this.tool("red", "Red light, to keep your night vision", icons.eye, this.red, () => (this.red = !this.red), true)}
           ${document.fullscreenEnabled ? html`<button class="icon wide" aria-label="Full screen" title="Full screen" @click=${this.fullscreen}>${icons.full}</button>` : nothing}
         </div>
-        ${this.panel === "intro" ? this.renderIntro() : this.panel === "tour" ? this.renderStop() : this.panel === "info" ? this.renderInfo() : nothing}
+        ${this.panel === "intro" ? this.renderIntro() : this.panel === "tour" ? this.renderStop() : this.panel === "info" ? this.renderInfo() : this.renderReopen()}
         ${this.renderRibbon()}
+        ${this.renderFollow()}
         ${this.sheet === "search" ? this.renderSearch() : this.sheet === "places" ? this.renderPlaces() : this.sheet === "layers" ? this.renderLayers() : nothing}
       </div>
       ${this.red ? html`<div class="red"></div>` : nothing}
@@ -575,6 +669,18 @@ export class PlanetariumApp extends LitElement {
     </section>`;
   }
 
+  /** What a closed panel shrinks to, so there is always a way back. */
+  private renderReopen(): TemplateResult {
+    const i = this.paused;
+    if (i === undefined)
+      return html`<div class="glass reopen"><button class="back" @click=${this.openIntro}>${icons.star}<span><b>${this.otherNight ? "Tour of that night" : "Tonight’s tour"}</b></span></button></div>`;
+    const { stops } = this.tour!;
+    return html`<div class="glass reopen">
+      <button class="back" @click=${() => this.begin(i)}>${icons.play}<span><b>Continue the tour</b><small>${stops[i].title}, ${i + 1} of ${stops.length}</small></span></button>
+      <button class="icon" aria-label="End the tour" title="End the tour" @click=${this.openIntro}>${icons.close}</button>
+    </div>`;
+  }
+
   private renderStop(): TemplateResult {
     const { stops } = this.tour!;
     const s = stops[this.at];
@@ -582,7 +688,7 @@ export class PlanetariumApp extends LitElement {
     const { az } = altAzOf(v, this.place, s.time);
     const last = this.at === stops.length - 1;
     return html`<section class="glass panel tour" aria-label="Guided tour">
-      ${this.closeButton("End the tour", () => this.finish())}
+      ${this.closeButton("Hide the tour", () => this.closePanel())}
       <div class="scroll" aria-live="polite">
         <div class="kind">${s.kind}</div>
         <h2 style="padding-right:36px">${s.title}</h2>
@@ -639,6 +745,26 @@ export class PlanetariumApp extends LitElement {
         <button class="icon" aria-label="Next night" @click=${() => this.shiftDay(1)}>${icons.next}</button>
       </div>
     </div>`;
+  }
+
+  /** After a drag, or where the device wants to be asked first. */
+  private renderFollow() {
+    const ask = this.compassState === "ask";
+    if (this.facing !== "compass" || this.following || this.panel === "tour" || !(ask || this.compassState === "on")) return nothing;
+    return html`<button class="glass follow" @click=${() => (ask ? this.compass.start(this.home, true) : this.track())}>${icons.compass}${ask ? "Turn on the compass" : "Follow the compass"}</button>`;
+  }
+
+  private renderFacing(): TemplateResult {
+    const compass = !window.isSecureContext ? "Needs Home Assistant to be opened over https" : ({
+      none: "This device has no compass", denied: "This device did not allow it",
+    } as Partial<Record<CompassState, string>>)[this.compassState] ?? "The sky turns as you move this device";
+    return html`<fieldset class="facing">
+      <legend>Which way to face first</legend>
+      ${FACINGS.map(([v, text]) => html`<label class="row ${azimuthOf(v) === undefined ? "" : "half"}">
+        <input type="radio" name="facing" .checked=${v === this.facing} @change=${() => this.chooseFacing(v)}>
+        <span>${text}${v === "compass" ? html`<small role="status">${compass}</small>` : nothing}</span>
+      </label>`)}
+    </fieldset>`;
   }
 
   private renderSearch(): TemplateResult {
@@ -703,7 +829,7 @@ export class PlanetariumApp extends LitElement {
           ${([["city", "City"], ["suburb", "Suburb"], ["rural", "Dark"]] as [SkyQuality, string][]).map(([v, text]) =>
             html`<button aria-pressed=${v === this.site} @click=${() => { this.save({ site: v }); if (this.panel === "intro") this.plan(); }}>${text}</button>`)}
         </div>
-        <div style="height:12px"></div>
+        ${this.renderFacing()}
         ${names.map(([k, label, note]) => toggle(label, note, this.prefs.layers[k], () => this.save({ layers: { ...this.prefs.layers, [k]: !this.prefs.layers[k] } })))}
         ${toggle("Glass blur", "Turn off on slower tablets", this.prefs.glass, () => this.save({ glass: !this.prefs.glass, glassChosen: true }))}
       </div>

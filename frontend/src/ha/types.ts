@@ -1,3 +1,5 @@
+import type { Facing } from "./facing.ts";
+
 // The slice of Home Assistant's frontend API this project uses.
 export interface HassEntity {
   entity_id: string;
@@ -28,6 +30,7 @@ export interface Hass {
 /** Set in the integration's options. */
 export interface PlanetariumConfig {
   site: "city" | "suburb" | "rural";
+  facing: Facing;
   weather_entity?: string | null;
   tts_entity?: string | null;
   panel: boolean;

@@ -16,6 +16,7 @@ export const icons = {
   voice: p("M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"),
   mute: p("M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"),
   locate: icon(svg`<circle cx="12" cy="12" r="6.5"></circle><circle cx="12" cy="12" r="2"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"></path>`),
+  compass: icon(svg`<circle cx="12" cy="12" r="8.5"></circle><path d="m15.5 8.5-2 5-5 2 2-5z"></path>`),
   home: p("M4 11.5 12 4.5l8 7M6.5 10v9.5h11V10"),
   star: p("M12 3.5c.6 5 3 7.5 8.5 8.5-5.5 1-7.9 3.5-8.5 8.5-.6-5-3-7.5-8.5-8.5 5.5-1 7.9-3.5 8.5-8.5Z"),
   minus: p("M6 12h12"),

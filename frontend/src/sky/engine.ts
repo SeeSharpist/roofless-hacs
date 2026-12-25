@@ -70,6 +70,8 @@ export interface EngineEvents {
   tick(): void;
   /** The device cannot keep up: drop costly effects. */
   slow(): void;
+  /** Someone or something else took over from the direction being followed. */
+  released(): void;
 }
 
 const FONT = '"Geist", system-ui, sans-serif';
@@ -102,6 +104,7 @@ export class SkyEngine {
   private focus: Focus = {};
   private focusAt = 0;
   private spin = { x: 0, y: 0 };
+  private lead: (() => AltAz | null) | null = null;
   private dpr = 1;
   private dprCap = 2;
   private slowFrames = 0;
@@ -176,7 +179,9 @@ export class SkyEngine {
 
   private frame(now: number) {
     const dt = Math.min(200, now - this.lastFrame);
-    const moving = !!this.flight || Math.hypot(this.spin.x, this.spin.y) > 0.02 ||
+    const lead = this.flight ? null : (this.lead?.() ?? null);
+    const off = lead ? separation(fromAltAz(this.view), fromAltAz(lead)) : 0;
+    const moving = !!this.flight || off > 0.05 || Math.hypot(this.spin.x, this.spin.y) > 0.02 ||
       (!this.live && this.rate !== 0) || this.meteors.length > 0 || !!this.focus.radiant ||
       now - this.focusAt < 1800;
     const twinkle = this.lively && !this.reduced;
@@ -200,7 +205,13 @@ export class SkyEngine {
     else {
       if (this.live) this.time = Date.now();
       else this.time += dt * this.rate;
-      if (Math.hypot(this.spin.x, this.spin.y) > 0.02) {
+      if (lead && off > 0.05) {
+        // Sensors are jumpy, so ease towards what they say.
+        const k = 1 - Math.exp(-dt / 130), v = this.view;
+        v.az += angleDiff(lead.az, v.az) * k;
+        v.alt += (lead.alt - v.alt) * k;
+        v.update();
+      } else if (Math.hypot(this.spin.x, this.spin.y) > 0.02) {
         this.view.pan(this.spin.x * dt, this.spin.y * dt);
         const k = Math.exp(-dt / 220);
         this.spin.x *= k;
@@ -238,6 +249,7 @@ export class SkyEngine {
   flyTo(f: FlyTo): Promise<void> {
     this.interrupt();
     this.spin = { x: 0, y: 0 };
+    if (f.target || f.at) this.release();
     const v = this.view;
     const to = {
       target: f.target,
@@ -315,6 +327,17 @@ export class SkyEngine {
     this.place = f.to.place;
     this.bodiesAt = "";
     f.done();
+  }
+
+  /** Keep facing where `lead` says, until someone drags or a flight goes elsewhere. */
+  follow(lead: () => AltAz | null) {
+    this.spin = { x: 0, y: 0 };
+    this.lead = lead;
+  }
+  release() {
+    if (!this.lead) return;
+    this.lead = null;
+    this.events.released?.();
   }
 
   setFocus(f: Focus) {
@@ -843,6 +866,7 @@ export class SkyEngine {
       if (moved < 5) return;
       this.interrupt();
       if (touches.size === 1) {
+        this.release();
         this.view.pan(dx, dy);
         const dt = Math.max(8, e.timeStamp - lastMove);
         this.spin = { x: (dx / dt) * 0.6 + this.spin.x * 0.4, y: (dy / dt) * 0.6 + this.spin.y * 0.4 };
@@ -852,7 +876,7 @@ export class SkyEngine {
         const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
         if (spread) this.view.zoom(spread / d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
         spread = d;
-        this.view.pan(dx / 2, dy / 2);
+        if (!this.lead) this.view.pan(dx / 2, dy / 2);
         this.spin = { x: 0, y: 0 };
       }
       this.dirty = true;

@@ -6,12 +6,14 @@
         "description": "Your location and time zone come from Home Assistant.",
         "data": {
           "sky": "How dark your night sky is",
+          "facing": "Which way to face first",
           "weather_entity": "Weather forecast",
           "tts_entity": "Voice for the tour",
           "show_in_sidebar": "Show in the sidebar"
         },
         "data_description": {
           "sky": "Decides which stars and galaxies the tour offers. Each person can change it in the planetarium.",
+          "facing": "Where the sky opens, on the card too. Each device can choose its own in the planetarium.",
           "weather_entity": "Used to say whether tonight will be clear. Pick one with an hourly forecast.",
           "tts_entity": "Reads the tour aloud. Leave empty to use the browser's own voice.",
           "show_in_sidebar": "Turn off to use only the dashboard card."
@@ -28,12 +30,14 @@
         "title": "Roofless",
         "data": {
           "sky": "How dark your night sky is",
+          "facing": "Which way to face first",
           "weather_entity": "Weather forecast",
           "tts_entity": "Voice for the tour",
           "show_in_sidebar": "Show in the sidebar"
         },
         "data_description": {
           "sky": "Decides which stars and galaxies the tour offers. Each person can change it in the planetarium.",
+          "facing": "Where the sky opens, on the card too. Each device can choose its own in the planetarium.",
           "weather_entity": "Used to say whether tonight will be clear. Pick one with an hourly forecast.",
           "tts_entity": "Reads the tour aloud. Leave empty to use the browser's own voice.",
           "show_in_sidebar": "Turn off to use only the dashboard card."
@@ -47,6 +51,16 @@
         "city": "City: only the brightest stars",
         "suburb": "Suburb: the main constellations",
         "rural": "Dark: the Milky Way is easy to see"
+      }
+    },
+    "facing": {
+      "options": {
+        "best": "Best part of the sky: where the most bright stars and planets are",
+        "compass": "Follow the device's compass: the sky turns as you move",
+        "north": "North",
+        "east": "East",
+        "south": "South",
+        "west": "West"
       }
     }
   }

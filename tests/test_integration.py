@@ -51,6 +51,7 @@ async def test_config_flow_and_single_instance(hass: HomeAssistant) -> None:
     )
     assert done["type"] is FlowResultType.CREATE_ENTRY
     assert done["options"]["sky"] == "city"
+    assert done["options"]["facing"] == "best"
     await hass.async_block_till_done()
 
     again = await hass.config_entries.flow.async_init(
@@ -82,10 +83,12 @@ async def test_options_reload_and_unload(hass: HomeAssistant) -> None:
 
     flow = await hass.config_entries.options.async_init(entry.entry_id)
     await hass.config_entries.options.async_configure(
-        flow["flow_id"], {"sky": "suburb", "show_in_sidebar": False}
+        flow["flow_id"],
+        {"sky": "suburb", "facing": "compass", "show_in_sidebar": False},
     )
     await hass.async_block_till_done()
     assert PANEL_PATH not in hass.data[frontend.DATA_PANELS]
+    assert entry.options["facing"] == "compass"
     assert any("roofless" in s for s in _scripts(hass))
 
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -104,6 +107,8 @@ async def test_websocket(
     await ws.send_json_auto_id({"type": f"{DOMAIN}/config"})
     assert (await ws.receive_json())["result"] == {
         "site": "rural",
+        # Not in the stored options, as after an update from an older version.
+        "facing": "best",
         "weather_entity": "weather.home",
         "tts_entity": None,
         "panel": True,

@@ -23,12 +23,15 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_FACING,
     CONF_SIDEBAR,
     CONF_SKY,
     CONF_TTS,
     CONF_WEATHER,
+    DEFAULT_FACING,
     DEFAULT_SKY,
     DOMAIN,
+    FACINGS,
     NAME,
     SKIES,
 )
@@ -40,6 +43,13 @@ SCHEMA = vol.Schema(
                 options=SKIES,
                 mode=SelectSelectorMode.LIST,
                 translation_key=CONF_SKY,
+            )
+        ),
+        vol.Required(CONF_FACING, default=DEFAULT_FACING): SelectSelector(
+            SelectSelectorConfig(
+                options=FACINGS,
+                mode=SelectSelectorMode.LIST,
+                translation_key=CONF_FACING,
             )
         ),
         vol.Optional(CONF_WEATHER): EntitySelector(

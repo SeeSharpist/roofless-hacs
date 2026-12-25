@@ -10,10 +10,12 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
 from .const import (
+    CONF_FACING,
     CONF_SIDEBAR,
     CONF_SKY,
     CONF_TTS,
     CONF_WEATHER,
+    DEFAULT_FACING,
     DEFAULT_SKY,
     DOMAIN,
     EVENT_TOUR,
@@ -47,6 +49,7 @@ def websocket_config(
         msg["id"],
         {
             "site": options.get(CONF_SKY, DEFAULT_SKY),
+            "facing": options.get(CONF_FACING, DEFAULT_FACING),
             "weather_entity": options.get(CONF_WEATHER),
             "tts_entity": options.get(CONF_TTS),
             "panel": options.get(CONF_SIDEBAR, True),

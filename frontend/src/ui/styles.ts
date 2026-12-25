@@ -17,6 +17,7 @@ export const styles = css`
     font: 400 16px/1.5 Geist, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     color-scheme: dark;
+    outline: none;
   }
   * { box-sizing: border-box; }
   .sky { position: absolute; inset: 0; cursor: grab; }
@@ -98,7 +99,7 @@ export const styles = css`
   .panel h2 { font-size: 34px; line-height: 1.06; font-weight: 520; letter-spacing: -0.028em; text-wrap: balance; }
   .kind { color: var(--belt); font-size: 14px; font-weight: 500; margin-bottom: 6px; }
   .panel p { margin-top: 12px; color: rgba(236, 240, 252, 0.9); text-wrap: pretty; }
-  .placing .panel { visibility: hidden; }
+  .placing .panel, .placing .reopen { visibility: hidden; }
   .corner { position: absolute; right: 10px; top: 10px; z-index: 1; }
   .look { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-weight: 520; line-height: 1.35; }
   .dial { flex: none; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.08); display: grid; place-items: center; }
@@ -175,6 +176,22 @@ export const styles = css`
   .row span { flex: 1; min-width: 0; line-height: 1.3; }
   .row small { display: block; color: var(--soft); font-size: 14px; }
   .row em { font-style: normal; font-size: 14px; color: var(--faint); }
+  .facing { border: 0; margin: 14px 0 8px; padding: 0 0 10px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; }
+  .facing legend { padding: 0 6px 4px; font-size: 14px; color: var(--soft); }
+  .facing .row { grid-column: 1 / -1; min-height: 44px; cursor: pointer; }
+  .facing .half { grid-column: auto; }
+  .facing input { appearance: none; -webkit-appearance: none; margin: 0; flex: none; width: 22px; height: 22px; border-radius: 50%; background: rgba(4, 8, 22, 0.5); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4); cursor: pointer; }
+  .facing input:checked { background: radial-gradient(circle, #131a33 0 4.5px, #ffd4d0 5.5px); box-shadow: none; }
+  .reopen { left: var(--edge); top: calc(80px + env(safe-area-inset-top, 0px)); max-width: calc(100% - 28px); border-radius: 999px; display: flex; align-items: center; animation: arrive 0.3s; }
+  .reopen .back { display: flex; align-items: center; gap: 10px; min-height: 52px; min-width: 0; padding: 0 20px 0 14px; text-align: left; border-radius: 999px; }
+  .reopen .icon { margin: 0 4px 0 -12px; }
+  .reopen svg { flex: none; }
+  .reopen .back svg { color: var(--belt); }
+  .reopen span { min-width: 0; }
+  .reopen b { display: block; font-size: 15px; font-weight: 560; line-height: 1.25; }
+  .reopen small { display: block; font-size: 13px; line-height: 1.25; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .follow { right: max(14px, env(safe-area-inset-right, 0px)); top: calc(78px + env(safe-area-inset-top, 0px)); height: 46px; padding: 0 18px 0 13px; border-radius: 999px; display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 520; animation: arrive 0.3s; }
+  .follow svg { color: var(--belt); }
   .none { padding: 14px 10px; color: var(--soft); }
   .switch { width: 46px; height: 28px; border-radius: 99px; background: rgba(4, 8, 22, 0.5); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.12); position: relative; flex: none; transition: background 0.2s; }
   .switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, 0.6); transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.2s; }
@@ -201,6 +218,8 @@ export const styles = css`
     .touring .ribbon { display: none; }
     .sheet, .sheet.left { left: 10px; right: 10px; width: auto; max-height: calc(100% - 100px - 142px); }
     .where-am-i { left: 10px; max-width: calc(100% - 172px); }
+    .follow { right: 10px; }
+    .reopen { left: 10px; max-width: calc(100% - 20px); top: auto; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
     .tools { right: 10px; padding: 4px 2px; }
     .tools .icon { width: 42px; }
     .tools .wide { display: none; }

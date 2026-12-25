@@ -36,6 +36,8 @@ export interface TourOptions {
   night?: Night;
   /** Begin at this time instead of nightfall, kept within the dark hours. */
   startAt?: Date;
+  /** Open facing this way, in degrees from north, instead of the best part of the sky. */
+  facing?: number;
   /** Forecast cloud cover in percent for the start of the tour. */
   cloud?: (t: Date) => number | null;
 }
@@ -351,7 +353,7 @@ export function planTour(o: TourOptions): Tour {
     ? brightSummary(evening)
     : summarise(evening, [...early, ...later], p, start, clock);
   const stops = [
-    opening({ night, start, live, bright, cloud, place: p, format: f, site, summary, early: early[0] }),
+    opening({ night, start, live, bright, cloud, place: p, format: f, site, summary, early: early[0], facing: o.facing }),
     ...middle,
     closing(night, middle.length ? middle[middle.length - 1].time : start, p, f),
   ];
@@ -516,6 +518,7 @@ interface OpeningContext {
   site: SkyQuality;
   summary: string;
   early?: Stop;
+  facing?: number;
 }
 function opening(c: OpeningContext): Stop {
   const { night, start, format: f, place: p } = c;
@@ -546,7 +549,7 @@ function opening(c: OpeningContext): Stop {
   text.push(
     "To measure the sky, hold a fist out at arm's length. It covers about ten degrees, and nine of them stack from horizon to overhead.",
   );
-  const az = showiest(p, start);
+  const az = c.facing ?? showiest(p, start);
   return {
     id: "opening", title: c.live ? "The sky right now" : "Tonight's sky",
     kind: date(start, f, "long"), time: start,
