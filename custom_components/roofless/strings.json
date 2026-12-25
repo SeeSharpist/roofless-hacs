@@ -1,0 +1,53 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Roofless",
+        "description": "Your location and time zone come from Home Assistant.",
+        "data": {
+          "sky": "How dark your night sky is",
+          "weather_entity": "Weather forecast",
+          "tts_entity": "Voice for the tour",
+          "show_in_sidebar": "Show in the sidebar"
+        },
+        "data_description": {
+          "sky": "Decides which stars and galaxies the tour offers. Each person can change it in the planetarium.",
+          "weather_entity": "Used to say whether tonight will be clear. Pick one with an hourly forecast.",
+          "tts_entity": "Reads the tour aloud. Leave empty to use the browser's own voice.",
+          "show_in_sidebar": "Turn off to use only the dashboard card."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Roofless is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Roofless",
+        "data": {
+          "sky": "How dark your night sky is",
+          "weather_entity": "Weather forecast",
+          "tts_entity": "Voice for the tour",
+          "show_in_sidebar": "Show in the sidebar"
+        },
+        "data_description": {
+          "sky": "Decides which stars and galaxies the tour offers. Each person can change it in the planetarium.",
+          "weather_entity": "Used to say whether tonight will be clear. Pick one with an hourly forecast.",
+          "tts_entity": "Reads the tour aloud. Leave empty to use the browser's own voice.",
+          "show_in_sidebar": "Turn off to use only the dashboard card."
+        }
+      }
+    }
+  },
+  "selector": {
+    "sky": {
+      "options": {
+        "city": "City: only the brightest stars",
+        "suburb": "Suburb: the main constellations",
+        "rural": "Dark: the Milky Way is easy to see"
+      }
+    }
+  }
+}

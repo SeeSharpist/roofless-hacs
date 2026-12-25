@@ -1,0 +1,19 @@
+{
+  "domain": "roofless",
+  "name": "Roofless",
+  "codeowners": [
+    "@SeeSharpist"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/SeeSharpist/roofless-hacs",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/SeeSharpist/roofless-hacs/issues",
+  "single_config_entry": true,
+  "version": "1.1.0"
+}

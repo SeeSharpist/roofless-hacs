@@ -1,0 +1,8 @@
+node_modules/
+frontend/dist/
+frontend/.test/
+frontend/.postal/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
